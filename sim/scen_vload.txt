@@ -1,0 +1,36 @@
+run 60000 2000
+mic dist/games/Microtronic/Busch/BLOCKADE.MIC
+run 94000
+check
+down RUN
+run 12000 2000
+up RUN
+run 12000 2000
+run 200000 2000
+down 1
+run 12000 2000
+up 1
+run 12000 2000
+down 3
+run 12000 2000
+up 3
+run 12000 2000
+down 2
+run 12000 2000
+up 2
+run 12000 2000
+down 4
+run 12000 2000
+up 4
+run 12000 2000
+run 50000 2000
+check
+mic dist/games/Microtronic/Guide/G-FIRST.MIC
+run 94000
+check
+down RUN
+run 12000 2000
+up RUN
+run 12000 2000
+run 100000 2000
+check

@@ -16,6 +16,8 @@ module tb;
 	task key(input [7:0] code, input ext, input press);
 		begin @(posedge clk); dut.hps_io.ps2_key <= {~dut.hps_io.ps2_key[10], press, ext, code}; @(posedge clk); end
 	endtask
+	reg esc_seen = 0;                                        // kbd_reset is a one-clock pulse: latch it
+	always @(posedge clk) if (dut.kbd_reset) esc_seen <= 1'b1;
 	task waitsteps(input integer n); integer i; begin for (i = 0; i < n; i = i + 1) @(posedge dut.executed); end endtask
 	initial begin
 		dut.hps_io.status[2:1] = 2'd2;                       // 16x
@@ -37,8 +39,8 @@ module tb;
 		key(8'h41, 0, 1); key(8'h49, 0, 1); waitsteps(2);    // red G (In 1), H (In 2)
 		$display("red G+H: redkeys=%b din=%b (1011)", dut.redkeys, dut.din);
 		key(8'h41, 0, 0); key(8'h49, 0, 0);
-		key(8'h76, 0, 1); @(posedge clk); @(posedge clk);
-		$display("Esc: kbd_reset pulse seen=%b", dut.reset);
+		key(8'h76, 0, 1); waitsteps(2);
+		$display("Esc: kbd_reset pulse seen=%b (1)", esc_seen);
 		$finish;
 	end
 	initial #50_000_000 begin $display("timeout"); $finish; end

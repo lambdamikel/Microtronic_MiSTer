@@ -69,7 +69,7 @@ end
 // ---- helpers ----
 function [7:0] mix(input [7:0] off, input [7:0] on, input [7:0] lvl);   // off + (on-off)*lvl/256
 	reg [15:0] p;
-	begin p = (on - off) * lvl; mix = off + p[15:8]; end
+	begin p = ({8'd0, on} - {8'd0, off}) * {8'd0, lvl}; mix = off + p[15:8]; end
 endfunction
 
 function [7:0] sq(input [3:0] v); sq = v * v; endfunction
@@ -100,7 +100,7 @@ localparam [23:0] C_BG    = 24'h262628, C_CASE  = 24'h161618, C_STRIP = 24'hc9c9
 
 // keypad columns: hex keys 0-3 from x = 356, function keys 4-5 from x = 532 (a 24-pixel gap);
 // key centres are 8*col + 4 for the text columns 46 51 56 61 | 68 73 used by tools/mklayout.py
-function [9:0] keyx(input [2:0] c); keyx = (c < 4) ? 10'd356 + 40*c : 10'd532 + 40*(c - 4); endfunction
+function [9:0] keyx(input [2:0] c); keyx = (c < 4) ? 10'd356 + 10'd40 * {7'd0, c} : 10'd532 + 10'd40 * {7'd0, c - 3'd4}; endfunction
 
 // LED red: dark when off, bright when the level is 255
 function [23:0] ledc(input [7:0] lvl);
@@ -112,7 +112,7 @@ endfunction
 localparam [9:0] SY = 88, LY = 56;
 function [9:0] colx(input [6:0] c); colx = {c, 3'd4}; endfunction
 function [6:0] sockcol(input [3:0] i);      // GND, outputs 1-4, inputs 1-4, clock, GND
-	sockcol = (i == 0) ? 7'd7 : (i < 5) ? 7'd14 + 4*(i-1) : (i < 9) ? 7'd38 + 4*(i-5) : (i == 9) ? 7'd60 : 7'd72;
+	sockcol = (i == 0) ? 7'd7 : (i < 5) ? 7'd14 + {1'b0, i - 4'd1, 2'b00} : (i < 9) ? 7'd38 + {1'b0, i - 4'd5, 2'b00} : (i == 9) ? 7'd60 : 7'd72;
 endfunction
 
 // left panel (x 16..343, between the console edge and the keypad; y 136..447 like the keypad):
@@ -135,27 +135,29 @@ reg  [7:0] lvl;
 reg        tbit;
 reg  [2:0] tc;
 reg [23:0] plate;
-wire [5:0] by2 = v2 - BY0;    // badge row at h2, for the plate shading
+wire [9:0] by2f = v2 - BY0;
+wire [5:0] by2 = by2f[5:0];   // badge row at h2, for the plate shading
 integer i, kc, kr;
 
 always @* begin
-	px = C_BG;
+	px = C_BG; plate = 0; tbit = 1'b0; tc = 3'd0;                     // defaults: no latches
+	sg = 4'd8; d = 0; lx = 0; ly = 0; lxs = 0; lvl = 0;
 	// I/O strip
 	if (inbox(h2, v2, 16, 16, 623, 111)) px = C_STRIP;
 	// outputs: LED above, socket below
 	for (i = 0; i < 4; i = i + 1) begin
-		if (circ(h2, v2, colx(14 + 4*i), LY, 64)) px = C_LEDRIM;
-		if (circ(h2, v2, colx(14 + 4*i), LY, 42)) px = ledrgb[i];
+		if (circ(h2, v2, colx(7'd14 + 7'd4 * i[6:0]), LY, 64)) px = C_LEDRIM;
+		if (circ(h2, v2, colx(7'd14 + 7'd4 * i[6:0]), LY, 42)) px = ledrgb[i];
 	end
 	if (circ(h2, v2, colx(60), LY, 64)) px = C_LEDRIM;
 	if (circ(h2, v2, colx(60), LY, 42)) px = ledrgb[6];
 	for (i = 0; i < 11; i = i + 1) begin
-		if (circ(h2, v2, colx(sockcol(i)), SY, 64)) px = C_SOCK;
-		if (circ(h2, v2, colx(sockcol(i)), SY, 16)) px = C_HOLE;
+		if (circ(h2, v2, colx(sockcol(i[3:0])), SY, 64)) px = C_SOCK;
+		if (circ(h2, v2, colx(sockcol(i[3:0])), SY, 16)) px = C_HOLE;
 	end
 	for (i = 0; i < 4; i = i + 1)              // a plug in each input jack that is high
-		if (inputs[i] && circ(h2, v2, colx(38 + 4*i), SY, 42))
-			px = circ(h2, v2, colx(38 + 4*i) - 2, SY - 2, 4) ? 24'hfff0a0 : C_PEG;
+		if (inputs[i] && circ(h2, v2, colx(7'd38 + 7'd4 * i[6:0]), SY, 42))
+			px = circ(h2, v2, colx(7'd38 + 7'd4 * i[6:0]) - 10'd2, SY - 10'd2, 4) ? 24'hfff0a0 : C_PEG;
 	// console
 	if (inbox(h2, v2, 16, 128, 623, 463)) px = C_CASE;
 	// badge
@@ -171,11 +173,10 @@ always @* begin
 	if (circ(h2, v2, colx(25), 216, 30)) px = ledrgb[5];
 	// display window
 	if (inbox(h2, v2, 46, 228, 314, 311)) px = inbox(h2, v2, 50, 232, 310, 307) ? C_WIN : C_BEZEL;
-	sg = 4'd8; d = 0; lx = 0; ly = 0; lxs = 0; lvl = 0;
 	if (h2 >= DX0 && h2 < DX0 + 240 && v2 >= DY0 && v2 < DY0 + 56) begin
 		d  = (h2 < DX0 + 40) ? 3'd0 : (h2 < DX0 + 80) ? 3'd1 : (h2 < DX0 + 120) ? 3'd2 :
 		     (h2 < DX0 + 160) ? 3'd3 : (h2 < DX0 + 200) ? 3'd4 : 3'd5;
-		lx = h2 - DX0 - 40 * d;
+		lx = h2 - DX0 - 10'd40 * {7'd0, d};
 		ly = v2 - DY0;
 		lxs = {1'b0, lx} - ((11'd55 - {1'b0, ly}) >> 3);          // slanted to the right, like the real display
 		if (!lxs[10]) begin
@@ -202,19 +203,19 @@ always @* begin
 	if (inbox(h2, v2, 519, 144, 520, 439)) px = C_DIV;
 	for (kr = 0; kr < 4; kr = kr + 1)
 		for (kc = 0; kc < 6; kc = kc + 1)
-			if (inbox(h2, v2, keyx(kc), 164 + 80*kr, keyx(kc) + 31, 195 + 80*kr))
+			if (inbox(h2, v2, keyx(kc[2:0]), 10'd164 + 10'd80 * kr[9:0], keyx(kc[2:0]) + 10'd31, 10'd195 + 10'd80 * kr[9:0]))
 				px = keys[kc*4 + 3 - kr] ? C_KEYDN :
-				     (v2 <= 165 + 80*kr || h2 <= keyx(kc) + 1) ? C_KEYHI :          // bevel: lit top/left,
-				     (v2 >= 193 + 80*kr || h2 >= keyx(kc) + 29) ? C_KEYLO : C_KEY;  // dark bottom/right
+				     (v2 <= 10'd165 + 10'd80 * kr[9:0] || h2 <= keyx(kc[2:0]) + 10'd1) ? C_KEYHI :          // bevel: lit top/left,
+				     (v2 >= 10'd193 + 10'd80 * kr[9:0] || h2 >= keyx(kc[2:0]) + 10'd29) ? C_KEYLO : C_KEY;  // dark bottom/right
 	// text on top
 	if (tcolb[3])      begin tbit = fqb[~(h2[2:0] ^ 3'd4)]; tc = tcolb[2:0]; end
 	else if (!tcol[3]) begin tbit = fq[~h2[2:0]];           tc = tcol[2:0];  end
 	else               begin tbit = 1'b0;                   tc = 3'd0;       end
 	if (tbit && v2 < 480 && h2 < 640) case (tc)
-		4'd0: px = 24'h141414;
-		4'd1: px = 24'hd8d8d8;
-		4'd2: px = 24'h8a8a8e;
-		4'd3: px = 24'hffffff;
+		3'd0: px = 24'h141414;
+		3'd1: px = 24'hd8d8d8;
+		3'd2: px = 24'h8a8a8e;
+		3'd3: px = 24'hffffff;
 		default: px = 24'hf2c21a;
 	endcase
 end

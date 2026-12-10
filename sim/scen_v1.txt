@@ -2,22 +2,7 @@ run 60000
 sramhash
 mic dist/games/Microtronic/Guide/G-FIRST.MIC
 sramhash
-down HALT
-run 12000
-up HALT
-run 12000
-down NEXT
-run 12000
-up NEXT
-run 12000
-down 0
-run 12000
-up 0
-run 12000
-down 0
-run 12000
-up 0
-run 12000
+run 100000
 down RUN
 run 12000
 up RUN

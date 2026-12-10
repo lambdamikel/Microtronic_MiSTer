@@ -1,6 +1,8 @@
 // Runs a scenario on board + video and writes frames as PPM.
-// Extra ops: "mic <file>" streams a .MIC file through the hardware loader, "frame <out.ppm>",
-// "red <0-3>" holds the red keys, "speed <n>" a step every n clocks (default 6; 600 is the original speed), "sramhash" prints the 2114 hash (to compare loader vs. JS writeWord).
+// Extra ops: "mic <file>" streams a .MIC file through the hardware loader (honouring its wait), "frame <out.ppm>",
+// "red <0-3>" holds the red keys, "speed <n>" a step every n clocks (default 6; 600 is the original speed), "sramhash" prints the 2114 hash (to compare loader vs. JS writeWord),
+// "reset" pulses the reset, "check" prints the same "chk" line as tb_lockstep (so a scenario that loads with "mic" can be compared with
+// a lockstep scenario that does the emulator's load by hand), "keylog" prints each change of the keys the loader types.
 #include "Vsim_top.h"
 #include "Vsim_top___024root.h"
 #include "verilated.h"
@@ -14,10 +16,23 @@
 static Vsim_top *t;
 static uint64_t steps = 0;
 static int phase = 0, every = 6;
+static uint32_t h = 2166136261u;   // hash chain over the CPU registers after every instruction, as in tb_lockstep.cpp
+static inline void fnv(uint32_t &x, unsigned v) { x ^= (v & 255); x *= 16777619u; }
+static bool keylog = false;
+static unsigned lastld = 0;
+#define C(n) t->rootp->sim_top__DOT__board__DOT__cpu__DOT__##n
 static void tick() {               // one clock; a step every 6 clocks ("speed 600" = the original speed at 50 MHz)
 	t->step = (++phase % every) == 0;
 	t->clk = 0; t->eval(); t->clk = 1; t->eval();
-	if (t->executed) steps++;
+	if (t->executed) {
+		steps++;
+		unsigned rr = C(r);
+		unsigned v[] = { C(pc), C(pa), C(pb), C(ca), C(cb), C(x), C(y), C(a), C(s), C(sl), C(o), rr & 255, rr >> 8 };
+		for (unsigned x : v) fnv(h, x);
+	}
+	unsigned ld = t->rootp->sim_top__DOT__ld_keys;
+	if (keylog && ld != lastld) printf("ldkeys %06x at step %llu\n", ld, (unsigned long long)steps);
+	lastld = ld;
 }
 static std::map<std::string, int> KEY = {
 	{"0",0},{"1",4},{"2",8},{"3",12},{"CCE",16},{"PGM",20},{"4",1},{"5",5},{"6",9},{"7",13},{"RUN",17},{"HALT",21},
@@ -53,9 +68,16 @@ int main(int argc, char **argv) {
 		else if (op == "speed") { ss >> every; }
 		else if (op == "mic") { std::string fn; ss >> fn; std::ifstream m(fn, std::ios::binary);
 			std::string data((std::istreambuf_iterator<char>(m)), std::istreambuf_iterator<char>());
-			t->dl = 1; tick(); for (unsigned char c : data) { t->dbyte = c; t->wr = 1; tick(); t->wr = 0; tick(); tick(); }
+			t->dl = 1; tick(); for (unsigned char c : data) { while (t->ld_wait) tick(); t->dbyte = c; t->wr = 1; tick(); t->wr = 0; tick(); tick(); }
 			t->dl = 0; tick(); tick(); }
 		else if (op == "frame") { std::string fn; ss >> fn; frame(fn.c_str()); }
+		else if (op == "reset") { t->reset = 1; tick(); t->reset = 0; tick(); }
+		else if (op == "keylog") { keylog = true; }
+		else if (op == "check") { uint32_t hr = 2166136261u, hs = 2166136261u; auto &r = t->rootp;
+			for (int i = 0; i < 128; i++) fnv(hr, C(ram)[i]);
+			for (int i = 0; i < 1024; i++) { int b = i >> 8, a = i & 255;
+				fnv(hs, b == 0 ? r->sim_top__DOT__board__DOT__bank0[a] : b == 1 ? r->sim_top__DOT__board__DOT__bank1[a] : b == 2 ? r->sim_top__DOT__board__DOT__bank2[a] : r->sim_top__DOT__board__DOT__bank3[a]); }
+			printf("chk %llu %08x %08x %08x\n", (unsigned long long)steps, h, hr, hs); }
 		else if (op == "sramhash") { uint32_t h = 2166136261u; auto &r = t->rootp;
 			for (int i = 0; i < 1024; i++) { int b = i >> 8, a = i & 255;
 				unsigned v = b == 0 ? r->sim_top__DOT__board__DOT__bank0[a] : b == 1 ? r->sim_top__DOT__board__DOT__bank1[a] : b == 2 ? r->sim_top__DOT__board__DOT__bank2[a] : r->sim_top__DOT__board__DOT__bank3[a];

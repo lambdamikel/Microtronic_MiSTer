@@ -74,8 +74,10 @@ localparam CONF_STR = {
 	"-;",
 	"R[0],Reset;",
 	"-;",
-	"-,Version 1.0 - build ",`BUILD_DATE,";",
-	"V,v1.0-",`BUILD_DATE
+	"-,Version 1.1 - build ",`BUILD_DATE,";",
+	"v,0;",                        // settings version: 0 keeps the file Microtronic.CFG; raise it only if the
+	                               // status bits change incompatibly (Main_MiSTer then uses Microtronic_vN.CFG)
+	"V,v1.1-",`BUILD_DATE
 };
 
 wire         forced_scandoubler;
@@ -87,6 +89,7 @@ wire  [15:0] ioctl_index;
 wire         ioctl_wr;
 wire  [26:0] ioctl_addr;
 wire   [7:0] ioctl_dout;
+wire         ld_wait;          // the loader holds the transfer off while it clears the program
 
 hps_io #(.CONF_STR(CONF_STR)) hps_io
 (
@@ -106,7 +109,7 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.ioctl_wr(ioctl_wr),
 	.ioctl_addr(ioctl_addr),
 	.ioctl_dout(ioctl_dout),
-	.ioctl_wait(1'b0),
+	.ioctl_wait(ld_wait),
 
 	.ps2_key(ps2_key)
 );
@@ -208,7 +211,7 @@ wire reset = RESET | status[0] | buttons[1] | kbd_reset;
 // (accumulate 4 per clock against 2400: 1, 4, 16 or 1/4 times that rate)
 reg [11:0] sacc = 0;
 reg        step = 0;
-wire [6:0] sinc = status[2:1] == 2'd0 ? 7'd4 : status[2:1] == 2'd1 ? 7'd16 : status[2:1] == 2'd2 ? 7'd64 : 7'd1;
+wire [11:0] sinc = status[2:1] == 2'd0 ? 12'd4 : status[2:1] == 2'd1 ? 12'd16 : status[2:1] == 2'd2 ? 12'd64 : 12'd1;
 always @(posedge clk_sys) begin
 	step <= 1'b0;
 	if (sacc + sinc >= 12'd2400) begin sacc <= sacc + sinc - 12'd2400; step <= 1'b1; end
@@ -227,17 +230,22 @@ end
 
 wire [15:0] patch = status[17:15] == 0 ? 16'd0 : 16'd1 << ((status[17:15] - 1'd1) * 4 + status[19:18]);
 
-wire         ld_we;
+wire         ld_we, ld_busy;
 wire   [7:0] ld_addr;
 wire  [11:0] ld_word;
+wire  [23:0] ld_keys;          // HALT NEXT 0 0, typed after a load
+wire  [23:0] allkeys = keys | ld_keys;
 
 mic_loader loader
 (
 	.clk(clk_sys),
+	.reset(reset),
 	.download(ioctl_download && ioctl_index[5:0] == 6'd1),
 	.wr(ioctl_wr),
 	.din(ioctl_dout),
-	.we(ld_we), .addr(ld_addr), .word(ld_word)
+	.executed(executed),
+	.we(ld_we), .addr(ld_addr), .word(ld_word),
+	.busy(ld_busy), .waitreq(ld_wait), .keys(ld_keys)
 );
 
 wire   [3:0] dout, inputs;
@@ -250,7 +258,7 @@ microtronic board
 	.clk(clk_sys),
 	.reset(reset),
 	.step(step),
-	.keys(keys),
+	.keys(allkeys),
 	.din(din),
 	.patch(patch),
 	.clock_in(status[5:3] > 3'd4 ? 3'd0 : status[5:3]),
@@ -259,7 +267,7 @@ microtronic board
 	.clk1hz(clk1hz),
 	.r(), .o(),
 	.executed(executed),
-	.ld_we(ld_we), .ld_addr(ld_addr), .ld_word(ld_word),
+	.ld_busy(ld_busy), .ld_we(ld_we), .ld_addr(ld_addr), .ld_word(ld_word),
 	.seg_level(seg_level),
 	.led_level(led_level)
 );
@@ -274,7 +282,7 @@ video video
 	.clk(clk_sys),
 	.seg_level(seg_level),
 	.led_level(led_level),
-	.keys(keys),
+	.keys(allkeys),
 	.redkeys(redkeys),
 	.inputs(inputs),
 	.ce_pix(ce_pix),

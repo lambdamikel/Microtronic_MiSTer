@@ -28,7 +28,9 @@ module microtronic
 	output      [7:0] o,
 	output            executed,      // one clock after each instruction
 
-	// program loader (text .MIC parsed elsewhere): one 12-bit word per write
+	// program loader (text .MIC parsed elsewhere): one 12-bit word per write;
+	// while ld_busy is high the CPU is held in reset and cannot write the 2114
+	input             ld_busy,
 	input             ld_we,
 	input       [7:0] ld_addr,
 	input      [11:0] ld_word,
@@ -43,7 +45,7 @@ wire       ostrobe, fetch;
 
 tms1600 cpu
 (
-	.clk(clk), .reset(reset), .step(step), .k(k),
+	.clk(clk), .reset(reset || ld_busy), .step(step), .k(k),
 	.o(o), .r(r), .ostrobe(ostrobe), .fetch(fetch)
 );
 
@@ -65,8 +67,9 @@ always @(posedge clk) begin
 end
 wire [3:0] sram_q = sb == 2'd0 ? q0 : sb == 2'd1 ? q1 : sb == 2'd2 ? q2 : q3;
 
-// one write port per bank: the loader, or the CPU while R13 is high (after O or R changed)
-wire       cpu_we = ostrobe && r[13];
+// one write port per bank: the loader, or the CPU while R13 is high (after O or R changed);
+// the loader has the port to itself while it is busy
+wire       cpu_we = ostrobe && r[13] && !ld_busy;
 wire [7:0] wa     = ld_we ? ld_addr : sa;
 wire       we0    = ld_we || (cpu_we && sb == 2'd0);
 wire       we1    = ld_we || (cpu_we && sb == 2'd1);
@@ -102,12 +105,13 @@ assign executed = ex;
 assign dout = ~{r[10], r[9], r[8], r[7]};
 
 reg [3:0] dpatch;
+wire [2:0] cin = clock_in - 3'd1;    // 1-4 -> input bit 0-3
 integer pi;
 always @* begin
 	dpatch = din;
 	for (pi = 0; pi < 16; pi = pi + 1)
 		if (patch[pi] && dout[pi / 4]) dpatch[pi % 4] = 1'b1;
-	if (clock_in != 0 && cbit) dpatch[clock_in - 1'd1] = 1'b1;
+	if (clock_in != 0 && cbit) dpatch[cin[1:0]] = 1'b1;
 end
 
 assign inputs = dpatch;

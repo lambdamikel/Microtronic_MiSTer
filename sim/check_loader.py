@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Every .MIC under dist/: the hardware loader's 2114 contents must equal the browser emulator's parseMIC."""
+"""check_loader.py <dir>: every .MIC under <dir> is streamed through the hardware loader (sim/objv/tb_video, run from
+the repository root) on top of another program, the previous file in the list.  The 2114 must then hold exactly what the
+browser emulator's parseMIC gives on an empty memory: the loader clears the old program first, as the emulator does."""
 import glob, re, subprocess, sys
 def fnv(vals):
     h = 2166136261
@@ -20,12 +22,12 @@ def parse(text):                                   # js/ui.js parseMIC
     return out
 bad = 0
 files = sorted(glob.glob(sys.argv[1] + '/**/*.MIC', recursive=True))
-for f in files:
+for n, f in enumerate(files):
     s = [15] * 1024
     try: words = parse(open(f, encoding='utf-8', errors='replace').read())
     except ValueError as e: print('SKIP emulator rejects token', e, f); continue
     for a, v in words: s[a] = ~(v >> 8) & 15; s[0x200 + a] = ~(v >> 4) & 15; s[0x100 + a] = ~v & 15
-    open('sim/_l.txt', 'w').write(f'mic {f}\nsramhash\n')
+    open('sim/_l.txt', 'w').write(f'mic {files[n - 1]}\nmic {f}\nsramhash\n')
     got = subprocess.run(['sim/objv/tb_video', 'sim/_l.txt'], capture_output=True, text=True).stdout.split()[-1]
     ok = got == fnv(s); bad += not ok
     print(f"{'ok ' if ok else 'BAD'} {len(words):3d} words  {f.split('Microtronic/')[-1]}")
