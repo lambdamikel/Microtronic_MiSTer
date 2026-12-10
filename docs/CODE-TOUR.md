@@ -1,9 +1,11 @@
 # Code tour: the Busch Microtronic 2090 core for MiSTer
 
-*Written by Claude Code (Claude Opus 5.5) at Mike's request. It describes the source at commit
-[`08a388148610f3e1087f18e18cbf10820e50574e`](https://github.com/lambdamikel/Microtronic_MiSTer/tree/08a388148610f3e1087f18e18cbf10820e50574e)
-(December 2026).* It is for anyone who wants to understand or review this core, and in
-particular for Michael Wessel (lambdamikel). It assumes you know the Microtronic and digital
+*Written by Claude Code (Claude Opus 5.5) at Mike's request. It describes version 1.1, the source
+at commit
+[`9c75551`](https://github.com/lambdamikel/Microtronic_MiSTer/tree/9c75551427f52a10e19b5e31952c63cf9a47f404)
+(December 2026).* The first edition described version 1.0 (commit `08a3881`); the findings it
+listed are fixed in 1.1 or are still open in section 11. It is for anyone who wants to understand
+or review this core, and in particular for Michael Wessel (lambdamikel). It assumes you know the Microtronic and digital
 logic, but not this Verilog or the MiSTer framework.
 
 Every line link below points at that commit. Numbers come from the code or from commands that
@@ -13,16 +15,16 @@ were run for this tour; where something could not be checked, the text says so.
 
 ## 1. Map of the repository
 
-Only about 930 lines of Verilog are specific to this core. Read them in this order:
+Only about 990 lines of Verilog are specific to this core. Read them in this order:
 
 | # | File | Lines | What it is |
 |---|------|------:|------------|
-| 1 | [`Microtronic.sv`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv) | 314 | Top level (`module emu`): OSD menu, PC keyboard, speed, wiring options, buzzer. It instantiates everything else. |
-| 2 | [`rtl/tms1600.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v) | 164 | The CPU: ROM, RAM, registers, one instruction per `step`. |
-| 3 | [`rtl/microtronic.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v) | 156 | The board: 2114 program RAM, keypad matrix, inputs/outputs, 1 Hz clock, LED brightness. |
-| 4 | [`rtl/mic_loader.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/mic_loader.v) | 62 | Parses a `.MIC` text file byte by byte as it streams in. |
-| 5 | [`rtl/video.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v) | 230 | Draws the 640×480 console picture. |
-| 6 | `sim/` | | Lockstep test against the browser emulator, loader check, frame renderer, keyboard testbench. |
+| 1 | [`Microtronic.sv`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv) | 322 | Top level (`module emu`): OSD menu, PC keyboard, speed, wiring options, buzzer. It instantiates everything else. |
+| 2 | [`rtl/tms1600.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v) | 164 | The CPU: ROM, RAM, registers, one instruction per `step`. |
+| 3 | [`rtl/microtronic.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v) | 160 | The board: 2114 program RAM, keypad matrix, inputs/outputs, 1 Hz clock, LED brightness. |
+| 4 | [`rtl/mic_loader.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/mic_loader.v) | 109 | Loads a `.MIC` file as the browser emulator does: holds the CPU, clears the program, parses the text byte by byte as it streams in, then types `HALT NEXT 0 0`. |
+| 5 | [`rtl/video.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v) | 231 | Draws the 640×480 console picture. |
+| 6 | `sim/` | | Lockstep test against the browser emulator, loader checks, frame renderer, collision and keyboard testbenches. |
 | 7 | `tools/` | | Python generators for `rtl/font.hex`, `rtl/text.hex`, `rtl/badge.hex` and `dist/`. |
 
 What you can skip, and why:
@@ -32,10 +34,10 @@ What you can skip, and why:
   (2026-11-20). Read only the parts the top level uses; they are listed in the glossary.
 - **`Microtronic.qsf`, `.srf`, `.sdc`, `clean.bat`** are byte-identical to the template's
   `Template.qsf`, `.srf`, `.sdc` and `clean.bat`. `Microtronic.qpf` names the project.
-  [`files.qip`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/files.qip)
+  [`files.qip`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/files.qip)
   lists the four `rtl/*.v` files, the `.sdc` and `Microtronic.sv`.
-- **`rtl/pll.v`, `rtl/pll.qip`, `rtl/pll/`** are Quartus-generated PLL files taken from the
-  template. Only one line was changed (see section 5).
+- **`rtl/pll.v`, `rtl/pll.qip`, `rtl/pll/`** are the template's Quartus-generated PLL files,
+  changed from 20 to 50 MHz in all three as Quartus 17.0 regenerates them (section 5).
 - **`rtl/*.hex`** are data, loaded with `$readmemh`:
   - `microtronic_rom.hex`: the 4096-byte firmware. It is byte-identical to the ROM in the browser
     emulator's `js/rom.js` (checked).
@@ -43,7 +45,8 @@ What you can skip, and why:
     `tools/mklayout.py` and `tools/mkbadge.py` regenerate all three byte-identically (checked).
 - **`dist/games/Microtronic/`** holds 37 `.MIC` programs. `tools/export-programs.py` regenerates
   all of them byte-identically from the emulator's `js/programs.js` (checked).
-- **`releases/`** holds the built `.rbf`. **`docs/screenshot.png`** is a frame from `sim/tb_video`.
+- **`releases/`** holds the built `.rbf` files: `Microtronic_20261120.rbf` (1.0) and
+  `Microtronic_20261210.rbf` (1.1). **`docs/screenshot.png`** is a frame from `sim/tb_video`.
 
 ---
 
@@ -61,7 +64,7 @@ flowchart LR
     WIRE["wiring from status bits<br/>din, patch, clock_in"]
     BUZ["buzzer<br/>bdiv, bsq, snd"]
   end
-  LDR["mic_loader<br/>NORMAL / COMMENT / ADDRESS"]
+  LDR["mic_loader<br/>clear, parse, type keys"]
   subgraph BRD["microtronic (rtl/microtronic.v)"]
     CPU["tms1600 cpu<br/>ROM 4096x8, RAM 128x4"]
     SRAM["2114: bank0..bank3<br/>4 x 256 x 4 bits"]
@@ -77,7 +80,11 @@ flowchart LR
   HPS -->|"status[19:3]"| WIRE
   HPS -->|"status[14:12]"| BUZ
   HPS -->|"ioctl_download, ioctl_wr, ioctl_dout"| LDR
+  LDR -->|"ld_wait = ioctl_wait"| HPS
   LDR -->|"ld_we, ld_addr, ld_word"| SRAM
+  LDR -->|"ld_busy: CPU held, its 2114 writes blocked"| CPU
+  LDR -->|"ld_keys: HALT NEXT 0 0"| KIN
+  CPU -->|"executed"| LDR
   KBD -->|"redkeys, sw"| WIRE
   KBD -->|"keys"| KIN
   WIRE -->|"din, patch, clock_in"| KIN
@@ -90,6 +97,7 @@ flowchart LR
   CPU -->|"r, o, executed"| LIGHT
   LIGHT -->|"seg_level[383:0], led_level[55:0]"| VID
   KBD -->|"keys, redkeys"| VID
+  LDR -->|"ld_keys"| VID
   KIN -->|"inputs"| VID
   CPU -->|"dout = ~r[10:7]"| BUZ
   VID -->|"VGA_R/G/B, VGA_HS/VS, VGA_DE, CE_PIXEL"| VOUT["HDMI / analog video"]
@@ -107,77 +115,82 @@ the buzzer) are clock enables or counters, not separate clocks.
 ### 3.1 `Microtronic.sv`: the `emu` module
 
 Every MiSTer core provides a module named `emu`. Its ports come from
-[`sys/emu_ports.vh`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sys/emu_ports.vh),
+[`sys/emu_ports.vh`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sys/emu_ports.vh),
 included at
-[L17-L20](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L17-L20).
+[L17-L20](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L17-L20).
 `sys_top.v` in the framework instantiates it.
 
 - **Tie-offs**
-  ([L22-L39](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L22-L39)),
+  ([L22-L39](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L22-L39)),
   as in the template. SDRAM, DDR3, SD-SPI, UART and ADC are unused. `LED_DISK`/`LED_POWER` =
   `2'b00` leaves those LEDs to the system.
-- **Aspect ratio** (L44-L46) and **`CONF_STR`** (L58-L79): section 9.
+- **Aspect ratio** (L44-L46) and **`CONF_STR`** (L59-L81): section 9.
 - **`hps_io`**
-  ([L91-L112](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L91-L112)).
+  ([L94-L115](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L94-L115)).
   This is the framework's link to the ARM side. The core uses `status` (menu options),
-  `buttons`, `ps2_key` (keyboard) and the `ioctl_*` download signals. `ioctl_wait` is tied to 0,
-  because the loader takes each byte in one clock.
+  `buttons`, `ps2_key` (keyboard) and the `ioctl_*` download signals. `ioctl_wait` comes from
+  the loader, which holds the transfer off for the 256 clocks it takes to clear the program
+  memory (section 8).
 - **`pll`**
-  ([L116-L121](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L116-L121)):
+  ([L119-L124](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L119-L124)):
   50 MHz in, `clk_sys` = 50 MHz out.
 
 **Keyboard**
-([L125-L201](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L125-L201)).
+([L128-L204](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L128-L204)).
 `hps_io` delivers each key event as `ps2_key[10:0]`: bits [7:0] are the PS/2 set-2 scan code,
 [8] means extended (E0 prefix), [9] means pressed, and [10] toggles on every event.
 
 - An `always @*` block
-  ([L142-L177](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L142-L177))
+  ([L145-L180](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L145-L180))
   maps scan codes to a keypad index `kidx` = column×4 + row, where 24 means none.
   - The digits 0-9 accept both the main row and the numeric keypad; A-F are letter keys only.
   - Extended codes are excluded from the digit table, so the arrow keys (E0 75 and so on) are not
     taken as keypad digits.
 - The clocked block
-  ([L179-L201](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L179-L201))
+  ([L182-L204](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L182-L204))
   detects a new event when `ps2_key[10]` differs from `old_stb`.
   - **Press:** sets the bit in `keys` and clears `held`.
   - **Release:** if `held` (the number of instruction cycles since the last press, counted on
     `executed`) is at least 5000, the bit is cleared. Otherwise the release waits in `pend`.
-    Pending releases are applied once `held` reaches 5000 (L183). This is the "minimum hold of
+    Pending releases are applied once `held` reaches 5000 (L186). This is the "minimum hold of
     60 ms" from the README; the browser UI does the same (`js/ui.js`, `downAt[k] + 5000`).
   - **Comma and period** set `redkeys[0]` (G) and `redkeys[1]` (H) while held.
   - **F1 to F4** toggle the four input switches `sw[3:0]`.
   - **Esc** pulses `kbd_reset` for one clock.
 
 **Reset**
-([L205](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L205)):
+([L208](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L208)):
 `RESET | status[0] | buttons[1] | kbd_reset`. These are the framework reset, the OSD "Reset"
 entry, the I/O board's user button and Esc.
 
 **Speed**
-([L207-L216](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L207-L216)):
+([L210-L219](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L210-L219)):
 a fractional accumulator that produces the one-clock `step` pulse (section 4).
 
 **Wiring**
-([L218-L228](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L218-L228)).
+([L221-L231](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L221-L231)).
 
 - `din` is the switches ORed with the red keys, each on the input chosen in the menu.
 - `patch` is a 16-bit one-hot vector: bit `o*4+i` means "output o drives input i". The menu
   allows one cable, so at most one bit is set.
 
-**Instances.** `mic_loader` (L234-L241) is enabled only when `ioctl_index[5:0] == 1`, the
-`F1` menu entry. The board `microtronic` follows (L248-L265), then `video` (L272-L283).
-`CLK_VIDEO` is `clk_sys` and `CE_PIXEL` is the video module's `ce_pix` (L285-L292).
+**Instances.** `mic_loader`
+([L233-L249](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L233-L249))
+is enabled only when `ioctl_index[5:0] == 1`, the `F1` menu entry. Besides the words for the
+2114 it returns `ld_busy`, `ld_wait` and `ld_keys`; `allkeys = keys | ld_keys` goes to the
+board and to the picture, so the keys the loader types light up like typed ones. The board
+`microtronic` follows (L256-L273), then `video` (L280-L291). `CLK_VIDEO` is `clk_sys` and
+`CE_PIXEL` is the video module's `ce_pix` (L293-L300).
 
 **Sound and LED**
-([L296-L312](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L296-L312)):
+([L304-L320](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L304-L320)):
 the buzzer (section 7). `LED_USER` follows the 1 Hz clock, so the MiSTer's user LED blinks
 with it.
 
 ### 3.2 `rtl/tms1600.v`: the CPU
 
 The ports
-([L13-L23](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L13-L23))
+([L13-L23](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L13-L23))
 are:
 
 | Port | Direction | Meaning |
@@ -192,13 +205,13 @@ are:
 
 Each instruction takes three clocks: IDLE (wait for `step`), FETCH, EXEC. All of the
 semantics live in one `always` block
-([L76-L162](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L76-L162)).
+([L76-L162](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L76-L162)).
 Section 6 covers it in detail.
 
 ### 3.3 `rtl/microtronic.v`: the board
 
 The header comment
-([L1-L11](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v#L1-L11))
+([L1-L11](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L1-L11))
 is the wiring summary. The R lines do several jobs at once:
 
 | Signal | Use |
@@ -214,25 +227,29 @@ is the wiring summary. The R lines do several jobs at once:
 | O0..O7 | display segments a..g and dp |
 
 **2114**
-([L50-L83](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v#L50-L83)).
+([L52-L86](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L52-L86)).
 
 - It is modelled as four banks of 256 nibbles. `sb = {R5, R4}` picks the bank and
   `sa = {R3..R0, O3..O0}` is the address in the bank.
 - A Microtronic word is stored as three nibbles at the same `sa`: bank 0 holds the opcode
   nibble, bank 2 the middle nibble and bank 1 the last nibble. Bank 3 is never written by the
-  loader.
+  loader (nor by the emulator's `writeWord`).
 - Cells hold inverted data, as in the emulator. Initialising every cell to `F`
-  ([L54-L56](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v#L54-L56))
+  ([L56-L58](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L56-L58))
   therefore reads back as `000`.
-- **Reads** are registered, one clock after `sa` changes (L62-L66).
+- **Reads** are registered, one clock after `sa` changes (L64-L68).
 - **CPU writes** happen when `ostrobe && r[13]`, that is in the clock after any instruction
   that changed O or R while R13 is high. The data is `~{R10..R7}`. This mirrors the emulator's
   `_pins()`, which runs after every TDO, SETR and RSTR.
-- **Loader writes** (`ld_we`) write banks 0, 2 and 1 in one clock and take priority over the
-  CPU (L68-L83).
+- **Loader writes** (`ld_we`) write banks 0, 2 and 1 in one clock (L70-L86). While the loader
+  is busy (`ld_busy`), the CPU is held in reset
+  ([L48](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L48))
+  and its write enable is forced off
+  ([L72](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L72)),
+  so a CPU write can neither collide with a loaded word nor overwrite one later.
 
 **1 Hz clock and `executed`**
-([L85-L99](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v#L85-L99)).
+([L88-L102](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L88-L102)).
 
 - `cacc` adds 3 per instruction and wraps at 125,000. `cbit` toggles on each wrap.
 - The count is taken on `fetch`, before the instruction executes, to match the emulator, which
@@ -242,7 +259,7 @@ is the wiring summary. The R lines do several jobs at once:
   and `r` already hold their new values.
 
 **K inputs**
-([L101-L122](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v#L101-L122)).
+([L104-L126](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L104-L126)).
 
 - `dout = ~R[10:7]`.
 - `dpatch` is `din`, ORed with every output that is patched to an input and high, and with the
@@ -251,7 +268,7 @@ is the wiring summary. The R lines do several jobs at once:
 - `k = R11 ? sram_q : kmux`.
 
 **Light integration**
-([L124-L154](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v#L124-L154)).
+([L128-L158](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L128-L158)).
 
 - On every `executed` pulse, 48 segment counters `scnt` count how often digit *d*, segment *b*
   was lit (R12 and Rd and Ob). Seven LED counters `lcnt` do the same for outputs 1-4, carry,
@@ -280,18 +297,18 @@ is the wiring summary. The R lines do several jobs at once:
 
 | Quantity | Value | How it is derived |
 |----------|-------|-------------------|
-| `clk_sys` | 50 MHz | [`rtl/pll/pll_0002.v` L22](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/pll/pll_0002.v#L22): `output_clock_frequency0("50.000000 MHz")` from the 50 MHz `CLK_50M` |
-| Original instruction rate | 83,333.3 /s (12 µs each) | Add `sinc` = 4 per clock and emit `step` when the sum reaches 2400: 50 MHz × 4 / 2400 ([L207-L216](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L207-L216)) |
+| `clk_sys` | 50 MHz | [`rtl/pll/pll_0002.v` L22](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/pll/pll_0002.v#L22): `output_clock_frequency0("50.000000 MHz")` from the 50 MHz `CLK_50M` |
+| Original instruction rate | 83,333.3 /s (12 µs each) | Add `sinc` = 4 per clock and emit `step` when the sum reaches 2400: 50 MHz × 4 / 2400 ([L210-L219](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L210-L219)) |
 | 4× | 333,333 /s | `sinc` = 16, one step every 150 clocks |
 | 16× | 1,333,333 /s | `sinc` = 64, one step every 37.5 clocks (alternately 37 and 38) |
 | ¼× | 20,833 /s | `sinc` = 1, one step every 2400 clocks |
 | CPU ceiling | 16.7 M/s | 3 clocks per instruction (IDLE, FETCH, EXEC) |
-| 1 Hz clock | toggles every 41,666⅔ instructions | `cacc` += 3, wraps at 125,000 ([microtronic.v L93](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v#L93)). A full period is 83,333⅓ instructions = 1.000 s at Original speed. |
-| Minimum key hold | 5000 instructions = 60 ms at Original | [Microtronic.sv L183](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L183) |
-| Light window | 2048 instructions = 24.6 ms at Original | [microtronic.v L136](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/microtronic.v#L136) |
-| Pixel clock enable | 25 MHz | `ce_pix` toggles every clock ([video.v L23](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L23)) |
+| 1 Hz clock | toggles every 41,666⅔ instructions | `cacc` += 3, wraps at 125,000 ([microtronic.v L96](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L96)). A full period is 83,333⅓ instructions = 1.000 s at Original speed. |
+| Minimum key hold | 5000 instructions = 60 ms at Original | [Microtronic.sv L186](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L186) |
+| Light window | 2048 instructions = 24.6 ms at Original | [microtronic.v L140](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/microtronic.v#L140) |
+| Pixel clock enable | 25 MHz | `ce_pix` toggles every clock ([video.v L23](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L23)) |
 | Line / frame rate | 31.25 kHz / 59.52 Hz | 800 pixels × 525 lines per frame |
-| Buzzer tone | 2399.9 Hz | `bdiv` counts 0..10416 (10,417 clocks per half period), so the period is 20,834 clocks ([L297-L302](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L297-L302)) |
+| Buzzer tone | 2399.9 Hz | `bdiv` counts 0..10416 (10,417 clocks per half period), so the period is 20,834 clocks ([L305-L310](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L305-L310)) |
 
 Notes:
 
@@ -300,10 +317,11 @@ Notes:
   The core takes that rate.
 - **Why 4/2400 rather than a divide-by-600 counter.** The accumulator makes all four speeds
   whole-number increments: 1, 4, 16, 64.
-- **All machine-time quantities follow the speed setting.** The 1 Hz clock, the key hold time
-  and the light window are counted in instructions, not in real time. At 4× the "1 Hz" clock
-  runs at 4 Hz real time, so the clock program also runs four times as fast. This matches the
-  emulator, whose clock is derived from `cycles`.
+- **All machine-time quantities follow the speed setting.** The 1 Hz clock, the key hold time,
+  the light window and the loader's `HALT NEXT 0 0` timing are counted in instructions, not in
+  real time. At 4× the "1 Hz" clock runs at 4 Hz real time, so the clock program also runs four
+  times as fast. This matches the emulator, whose clock is derived from `cycles`, and it is a
+  deliberate choice: a program sees the same machine at every speed.
 - **Measured in simulation (exercise C).** In 24,000 clocks the core executes 39, 160, 640 and
   10 instructions at Original, 4×, 16× and ¼×. Expected is 40, 160, 640 and 10; the 40th
   instruction's `executed` pulse falls 3 clocks past the end of the window.
@@ -313,15 +331,32 @@ Notes:
 ## 5. The PLL
 
 The template's Readme says the framework requires a `pll` in `rtl/`. This core uses the
-template's PLL files with one change: `rtl/pll/pll_0002.v` line 22 asks for 50 MHz instead of
-the template's 20 MHz.
+template's PLL files, changed from the template's 20 MHz to 50 MHz:
+[`rtl/pll/pll_0002.v` L22](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/pll/pll_0002.v#L22),
+the wizard's retrieval information in
+[`rtl/pll.v` L69](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/pll.v#L69),
+and four base64 parameters in `rtl/pll.qip`.
 
-The wizard metadata were not regenerated. `rtl/pll.v`
-([L69](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/pll.v#L69))
-and the base64 parameters in `rtl/pll.qip` still say 20 MHz. Synthesis compiles
-`pll/pll_0002.v` (listed in `rtl/pll.qip` line 332), so the built core gets 50 MHz. But opening
-the PLL in Quartus' IP editor and regenerating it would bring back 20 MHz without any warning.
-A reviewer may notice this (see section 11).
+These lines are what Quartus 17.0 itself writes. The template's `pll.v` was regenerated twice
+with `qmegawiz -silent pll.v`, once as it is (20 MHz) and once with the desired frequency set to
+50.0, and the two outputs were compared. They differ in exactly these lines:
+
+| File | Parameter | 20 MHz | 50 MHz |
+|------|-----------|--------|--------|
+| `pll.v` | `gui_output_clock_frequency0` | 20.0 | 50.0 |
+| `pll.qip` | `gui_output_clock_frequency0` (desired) | 20.0 | 50.0 |
+| `pll.qip` | `gui_actual_divide_factor0` | 15 | 6 |
+| `pll.qip` | `output_clock_frequency0` | 20.000000 MHz | 50.000000 MHz |
+| `pll.qip` | `gui_parameter_values` (counter settings) | C0 high/low 8/7, odd division on | C0 high/low 3/3, odd division off |
+| `pll/pll_0002.v` | `output_clock_frequency0` | 20.000000 MHz | 50.000000 MHz |
+
+So the only functional difference is the output divider: the VCO stays at 300 MHz (50 MHz × 6)
+and C0 divides by 6 instead of 15. Quartus' timing analysis confirms it
+(`create_generated_clock ... -divide_by 6` on the PLL output). The committed files are the
+template's with just those lines replaced, so they keep the template's line ends, device
+name and tool build number, which a regeneration outside the template project would change
+(LF instead of CRLF, device "Unknown", build 595 instead of 602). The `pll_0002.v` that was
+edited by hand in 1.0 was already identical to the regenerated one, apart from line ends.
 
 ---
 
@@ -330,23 +365,23 @@ A reviewer may notice this (see section 11).
 ### Organisation
 
 - **ROM**
-  ([L25-L27](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L25-L27),
-  [L50](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L50)).
+  ([L25-L27](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L25-L27),
+  [L50](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L50)).
   4096 × 8 bits, addressed `{ca[1:0], pa[3:0], pc[5:0]}`: 4 chapters × 16 pages × 64 bytes.
   It is read synchronously into `inst` on every clock, which lets synthesis use block RAM. The
   address only changes in EXEC, so `inst` is valid by the next FETCH.
 - **Program counter**
-  ([L52-L54](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L52-L54)).
+  ([L52-L54](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L52-L54)).
   A 6-bit LFSR: `pcn = {pc[4:0], fb}`, where `fb` is 1 at 0x1F, 0 at 0x3F, and otherwise
   `pc[5] XNOR pc[4]`. From 00 the sequence runs 00 01 03 07 0F 1F 3F 3E …. PC values in a trace
   are LFSR states, not logical addresses; the emulator has a `LOGICAL[]` table for converting.
 - **RAM**
-  ([L29-L32](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L29-L32),
-  [L71-L72](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L71-L72)).
+  ([L29-L32](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L29-L32),
+  [L71-L72](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L71-L72)).
   128 × 4 bits: 8 files (X = 0..7) × 16 nibbles (Y). The address is `{x, y}`. It is read
   combinationally as `m`. It is set to zero only at FPGA configuration, by the `initial` loop.
 - **Registers**
-  ([L34-L44](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L34-L44)):
+  ([L34-L44](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L34-L44)):
   - A and Y: 4 bits each; X: 3 bits.
   - S (status) and SL (status latch).
   - PA/PB: page address and page buffer, 4 bits each. CA/CB: chapter address and chapter
@@ -354,13 +389,13 @@ A reviewer may notice this (see section 11).
   - A 3-level subroutine stack: `sr*` (PC), `psr*` (page), `csr*` (chapter), `cl*` (call
     latches).
 - **Output PLA**
-  ([L60-L69](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L60-L69)).
+  ([L60-L69](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L60-L69)).
   `opla(SL, A)`: with SL=0, O gets the raw nibble (it serves as a 2114 address); with SL=1, a
   seven-segment glyph (O0=a … O6=g, O7=dp). Same table as the emulator's `OPLA`.
 
 ### Execution
 
-- **Reset** ([L79-L84](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L79-L84))
+- **Reset** ([L79-L84](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L79-L84))
   sets PC = 0, PA = PB = F and CA = CB = 0, and clears A, X, Y, S, SL, the stack, O and R.
   RAM is kept. Execution therefore starts at chapter 0, page F, PC 00. There the ROM holds
   `10` (LDP 0) and `80` (BR 00), which jump to page 0 (exercise A shows this).
@@ -431,18 +466,37 @@ not checked against a data sheet for this tour. Compared with it, the code has:
 - **Opcode 0x24** is a no-op that sets S. The emulator throws an error on it instead, but it
   never occurs in the ROM.
 
-**Two details to check against TMS1000-family documentation.** The lockstep test proves that
-this code equals the JavaScript model. It cannot catch a mistake that both share. I did not
-check the following against a data sheet:
+**Checked against MAME.** The lockstep test proves that this code equals the JavaScript model;
+it cannot catch a mistake that both share. So the two details that looked unusual were checked
+against MAME's TMS1000-family core (`src/devices/cpu/tms1000/`, read-only). MAME's TMS1600 is
+its TMS1400 with more pins (`tms1400.cpp`): 3 stack levels, so it uses the multi-level
+`op_calln`/`op_brn`/`op_retnn` in `tms1k_base.cpp`.
 
-1. A CALL with S=0 copies PA to PB and CA to CB
-   ([L98](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L98)).
-   A BR with S=0 does not.
-2. RETN with no call latch set changes nothing but S
-   ([L119-L127](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/tms1600.v#L119-L127)).
+1. **A CALL with S=0 copies PA to PB and CA to CB**
+   ([L98](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L98)),
+   a BR with S=0 does not. MAME's `op_calln` has the same `else { m_pb = m_pa; m_cb = m_ca; }`,
+   and `op_brn` does nothing when S is 0.
+2. **RETN with no call latch set changes nothing but S**
+   ([L119-L127](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/tms1600.v#L119-L127)).
+   MAME's `op_retnn` acts only `if (m_clatch & 1)`, and then loads PA and PB, CA and CB from
+   the stack as here. In MAME, S is set to 1 after every instruction that has no compare or
+   carry micro-instruction (`execute_one`, `status = 1`), so RETN and a failed CALL or BR leave
+   S = 1, as here.
 
-Both come from the emulator, which follows Jason T. Jacques' TMS1000-family emulator. The
-firmware and all the test programs run correctly with them.
+The reset values (PA = PB = F, PC = CA = 0) and the TMS1400 decode differences (`0x09` COMX
+flips only X's top bit, `0x0B` is TPC) also agree. `rtl/microtronic_rom.hex` has the CRC32
+(`dcd56aa0`) and SHA-1 that MAME's ROM entry for the Microtronic lists (`hh_tms1k.cpp`,
+`tms1600nll7574`).
+The browser emulator's `js/tms1600.js` implements both details the same way (its CALL branch
+`else { this.cb = this.ca; this.pb = this.pa; this.s = 1; }`, its RETN `if (this.cl[0])`), so
+nothing in the core or the emulator needed changing.
+
+**The output PLA.** MAME's `mt2090_output_pla` is marked "not decapped, this was made by hand".
+It agrees with this core and the emulator on B = `0xFC`, the glyph with the decimal point lit
+(MAME's comment: "digit b has DP segment"). It differs on 9: MAME has `0x67`, a 9 without the
+bottom segment, where the core and the emulator have `0x6F`. Mike checked a real Microtronic: its
+9 has the bottom bar, so `0x6F` is right. His open MAME pull request
+[#16964](https://github.com/mamedev/mame/pull/16964) changes MAME's table to `0x6F` as well.
 
 ---
 
@@ -450,9 +504,9 @@ firmware and all the test programs run correctly with them.
 
 ### Timing
 
-[`video.v` L21-L29](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L21-L29)
+[`video.v` L21-L29](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L21-L29)
 and
-[L222-L228](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L222-L228)
+[L223-L229](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L223-L229)
 generate standard 640×480 VGA timing, but with a 25.000 MHz pixel rate instead of 25.175 MHz:
 
 | | Visible | Front porch | Sync | Back porch | Total |
@@ -462,7 +516,7 @@ generate standard 640×480 VGA timing, but with a 25.000 MHz pixel rate instead 
 
 - `h0`/`v0` advance when `ce_pix` is 1.
 - Sync is active high. The framework's `sync_fix`
-  ([sys_top.v L1897](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sys/sys_top.v#L1897))
+  ([sys_top.v L1897](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sys/sys_top.v#L1897))
   measures the polarity, so that is fine.
 - `VGA_DE` is `~(HBlank | VBlank)`.
 - R, G, B, the sync signals and the blanks are all registered on the same `ce_pix` from the
@@ -471,10 +525,10 @@ generate standard 640×480 VGA timing, but with a 25.000 MHz pixel rate instead 
 ### Pipeline
 
 The pipeline
-([L47-L67](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L47-L67))
+([L47-L67](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L47-L67))
 has two stages of memory reads, then one big combinational `always @*` that computes the
 pixel colour `px`
-([L141-L220](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L141-L220)),
+([L142-L221](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L142-L221)),
 then the output register.
 
 1. **Stage 1**, from `h0`/`v0`, reads two text cells:
@@ -493,13 +547,13 @@ The picture is painted in back-to-front order: later `if`s overwrite `px`.
    jack whose level is high.
 2. The dark console (y 128-463).
 3. **Badge**
-   ([L161-L166](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L161-L166)):
+   ([L163-L168](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L163-L168)):
    120×64 pixels at (120, 136). Each entry of `badge.hex` is a 4-bit ink coverage, stored 128
    per row and addressed `{y[5:0], x[6:0]}`. The plate colour blends from light at the top to
    darker at the bottom; ink is mixed in by coverage.
 4. **Carry/zero LEDs** at y = 216.
 5. **Display**
-   ([L172-L195](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L172-L195)):
+   ([L174-L196](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L174-L196)):
    - Six digits, 40 pixels apart, from x = 62, each 56 lines high from y = 242.
    - The slant: `lxs = lx − (55 − ly)/8` shifts the top of each digit up to 6 pixels to the
      right.
@@ -508,11 +562,11 @@ The picture is painted in back-to-front order: later `if`s overwrite `px`.
      from dark red `3C0808` towards `FF3A28`.
 6. **Red keys** G and H, lighter while held.
 7. **Keypad**
-   ([L199-L208](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L199-L208)):
+   ([L200-L209](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L200-L209)):
    32×32-pixel bevelled keys, 40 pixels apart and rows 80 apart; hex columns from x = 356,
    function columns from x = 532. A held key (`keys[col*4 + 3 − row]`) is drawn dark red.
 8. **Text layer on top**
-   ([L209-L219](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/video.v#L209-L219)):
+   ([L210-L220](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/video.v#L210-L220)):
    - A cell is `{shift, colour[2:0], char[7:0]}`. A cell with the shift bit is drawn 4 pixels
      to the right, which centres labels with an even number of characters.
    - Five colours are used.
@@ -530,7 +584,7 @@ LED colours (`ledrgb`) are computed in a separate clocked block (L125-L127), to 
 
 ### Audio
 
-[`Microtronic.sv` L296-L310](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L296-L310):
+[`Microtronic.sv` L304-L318](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L304-L318):
 
 - `bsq` is a free-running 2.4 kHz square wave.
 - `buzz` is true when the menu puts the buzzer on output *n* and that output is high. The
@@ -542,11 +596,17 @@ LED colours (`ledrgb`) are computed in a separate clocked block (L125-L127), to 
   own pitch.
 - The framework brings the samples into its audio clock domain through a two-flop
   synchronizer
-  ([`sys/audio_out.sv` L169](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sys/audio_out.sv#L169)).
+  ([`sys/audio_out.sv` L169](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sys/audio_out.sv#L169)).
 
 ---
 
 ## 8. The loader: from the OSD to the 2114
+
+A load does what the browser emulator's *Open file* does (`js/ui.js`, `loadText` with
+`run = false`): `doReset()` (a warm reset of the CPU; the emulator's `reset(false)` keeps the
+TMS1600 RAM and the cycle count), `writeWord(a, 0)` for all 256 addresses, `writeWord` for each
+word of the file, and `typeKeys(["HALT", "NEXT", "0", "0"], BOOT)`: the first key 30,000
+instruction cycles after the reset, each held 8,000 and followed by a gap of 8,000.
 
 1. The OSD entry `F1,MIC,Load program;` lets the user pick a `*.MIC` file. Main_MiSTer (on the
    ARM) streams it through `hps_io`:
@@ -554,53 +614,80 @@ LED colours (`ledrgb`) are computed in a separate clocked block (L125-L127), to 
    - `ioctl_index` carries the menu index. The core compares only the low six bits with 1,
      the usual MiSTer idiom.
    - Each byte arrives in `ioctl_dout` with a one-clock `ioctl_wr` pulse
-     ([`hps_io.sv` L743-L752](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sys/hps_io.sv#L743-L752)).
-   - `ioctl_addr` is not used, and `ioctl_wait` is 0.
+     ([`hps_io.sv` L743-L752](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sys/hps_io.sv#L743-L752)).
+   - `ioctl_addr` is not used.
+   - `ioctl_wait` (`HPS_BUS[37]`) stalls the transfer: `sys_top.v` holds back the
+     acknowledge of the word in flight while it is high
+     ([L258-L263](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sys/sys_top.v#L258-L263)), so the ARM sends nothing more.
 2. `mic_loader`
-   ([whole file](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/rtl/mic_loader.v))
-   parses the text in hardware, one byte per `wr`:
-   - **States** NORMAL, COMMENT, ADDRESS. `acc` is a 12-bit shift register of hex digits. `nd`
-     counts the digits (it saturates at 7). `next` is the 8-bit address of the next word.
-   - **Start of a download** (rising edge of `download`, L37): everything is cleared, and the
-     address goes to 00.
-   - **Hex digits** (L28-L32, L45-L48): `0-9`, `A-F`, `a-f`, plus the OCR fixes `O o Q` → 0
-     and `I l` → 1. Each one is shifted into `acc`.
-   - **Any other byte** ends a token (L49-L58):
-     - In ADDRESS state, a token with digits sets `next = acc[7:0]` (its last two digits).
-     - In NORMAL state, a token of exactly 3 digits is emitted as one word: a one-clock `we`
-       with `addr = next` and `word = acc`, then `next` increments. Tokens of any other length
-       are dropped.
-     - Then `#` or `;` switches to COMMENT, which lasts until LF (0x0A), and `@` switches to
-       ADDRESS.
-   - **End of download** (falling edge of `download`, L38-L40): a last word without a trailing
-     newline is still stored.
-3. In `microtronic.v`, `ld_we` writes `~word[11:8]` to bank 0, `~word[7:4]` to bank 2 and
+   ([whole file](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/mic_loader.v))
+   runs three phases:
+   - **Clear** (rising edge of `download`, [L59-L64](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/mic_loader.v#L59-L64)): the parser state is
+     reset, the address goes to 00, and in the next 256 clocks `we` writes `000` to every
+     address. `waitreq` = `start || clr` ([L48](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/mic_loader.v#L48)) is `ioctl_wait`, high from
+     the first clock of the download, so no byte can arrive before the clear is done (5 µs).
+   - **Parse**, one byte per `wr` ([L68-L86](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/mic_loader.v#L68-L86)):
+     - **States** NORMAL, COMMENT, ADDRESS. `acc` is a 12-bit shift register of hex digits.
+       `nd` counts the digits (it saturates at 7). `next` is the 8-bit address of the next word.
+     - **Hex digits** (L50-L54, L72-L75): `0-9`, `A-F`, `a-f`, plus the OCR fixes `O o Q` → 0
+       and `I l` → 1. Each one is shifted into `acc`.
+     - **Any other byte** ends a token (L76-L85):
+       - In ADDRESS state, a token with digits sets `next = acc[7:0]` (its last two digits).
+       - In NORMAL state, a token of exactly 3 digits is emitted as one word: a one-clock `we`
+         with `addr = next` and `word = acc`, then `next` increments. Tokens of any other
+         length are dropped.
+       - Then `#` or `;` switches to COMMENT, which lasts until LF (0x0A), and `@` switches to
+         ADDRESS.
+     - **End of download** (falling edge of `download`, L65-L67): a last word without a
+       trailing newline is still stored.
+   - **Type `HALT NEXT 0 0`** ([L89-L107](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/mic_loader.v#L89-L107)): when `busy` falls, phase 1
+     counts 30,000 `executed` pulses, then the phases 2-9 hold HALT, NEXT, 0 and 0 for 8,000
+     instructions each, with 8,000-instruction gaps. `keys` is ORed into the keypad. A reset
+     (Esc, the OSD, the user button) cancels the typing, as `doReset()` clears the emulator's
+     queue.
+3. **`busy`** = `download || dl || clr || we` ([L47](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/rtl/mic_loader.v#L47)) covers the whole
+   load, up to and including the last word's write. In `microtronic.v` it holds the CPU in
+   reset (`reset || ld_busy`) and gates the CPU's write enable (`cpu_we = ostrobe && r[13] &&
+   !ld_busy`). So no CPU write can land while a load is in progress: neither in the same clock
+   as a loader write nor between two of them.
+4. In `microtronic.v`, `ld_we` writes `~word[11:8]` to bank 0, `~word[7:4]` to bank 2 and
    `~word[3:0]` to bank 1, all at `ld_addr`. This is the same layout as the emulator's
-   `writeWord`. If the CPU writes the 2114 in the same clock, the loader wins and the CPU write
-   is lost. Bank 3 is blocked rather than written to the wrong address.
+   `writeWord`. Bank 3 is not written, as in the emulator.
 
-**Checked:** for all 37 files in `dist/` and all 27 in the Busch-2090 archive, the 2114 ends up
-exactly as the browser emulator's `parseMIC` + `writeWord` would leave it (section 10).
+**Checked** (section 10):
 
-**Differences from the browser emulator's "Load" button** (`js/ui.js` `loadText`):
+- The lockstep scenario `load` does the emulator's steps by hand on both the Verilog board and
+  the JavaScript core: BLOCKADE loaded and running with key input, then G-FIRST loaded over it.
+  `tb_video` runs the same stimulus with the real loader (`scen_vload.txt`, `mic` instead of the
+  steps). All four of its checkpoints, at 154,000, 524,000, 618,000 and 742,000 instructions, have
+  the same chain, RAM and 2114 hashes as the lockstep run. That covers the reset, the clear and
+  the timing of every typed key, instruction for instruction.
+- After G-FIRST over BLOCKADE the 2114 hash is `f828ca95`, the same as G-FIRST loaded alone
+  (1.0 left BLOCKADE's words in place: `107b6809`).
+- For all 37 files in `dist/` and all 27 in the Busch-2090 archive, each loaded on top of
+  another program, the 2114 ends up exactly as the emulator's `parseMIC` + `writeWord` leave an
+  empty memory.
+- `sim/lint/tb_collide.sv` forces the CPU's 2114 write strobe high on every clock of a load,
+  aimed at each of the 1,024 cells in turn. It does this twice, once with data 0 and once with
+  data F; a cell cannot hold both, so in one of the two runs every cell gets a forced write that
+  would change it. Both runs leave the 2114 exactly as the clean load. With the `!ld_busy` gate
+  removed from `cpu_we`, both fail (`0b213454` and `57c1965c` instead of `f828ca95`).
 
-- The emulator resets the machine, writes `000` to all 256 words, loads, and types
-  `HALT NEXT 0 0`. The core does none of these:
-  - It does not reset.
-  - It does not clear old words. Loading `G-FIRST.MIC` (3 words) after `BLOCKADE.MIC` leaves
-    BLOCKADE's words from address 03 onward in place. The 2114 hash was `107b6809` instead of
-    `f828ca95` for G-FIRST alone; checked with `tb_video`.
-  - It does not type any keys.
-- The emulator rejects a file with an unreadable token, or with more than 256 words. The
-  hardware treats every non-hex byte as a separator, drops digit groups that are not three long,
-  and wraps the address after FF.
+**Still different from the browser emulator:**
+
+- The emulator rejects a file with an unreadable token or with more than 256 words, and then
+  leaves the machine alone. The hardware cannot know that before the end of the file: it treats
+  every non-hex byte as a separator, drops digit groups that are not three long, and wraps the
+  address after FF, and it has already reset and cleared the machine.
+- The emulator's library also has *Load & run* and wires up the menu settings a program needs;
+  the core's `dist/` files say in a comment line which settings to choose.
 
 ---
 
 ## 9. The OSD menu (`CONF_STR`)
 
 The OSD menu is defined in
-[`Microtronic.sv` L59-L79](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L59-L79).
+[`Microtronic.sv` L59-L81](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L59-L81).
 Main_MiSTer reads this string and draws the menu (F12). The chosen options come back in
 `status[127:0]`. All status bits start at 0, so the first option of every entry is the default.
 
@@ -617,8 +704,9 @@ Main_MiSTer reads this string and draws the menu (F12). The chosen options come 
 | `O[19:18],Patch cable to,…` | 19:18 | Input 1-4 | `patch` |
 | `O[122:121],Aspect ratio,…` | 122:121 | Original, Full Screen, [ARC1], [ARC2] | `VIDEO_ARX/ARY` |
 | `R[0],Reset;` | 0 | pulse | `reset` |
-| `-,Version 1.0 - build …;` | | | an information line |
-| `V,v1.0-<date>` | | | the version string |
+| `-,Version 1.1 - build …;` | | | an information line |
+| `v,0;` | | | settings version (see below) |
+| `V,v1.1-<date>` | | | the version string |
 
 Notes:
 
@@ -627,15 +715,19 @@ Notes:
   (`yymmdd`). It is not in git.
 - **Red key H** lists Input 2 first, so that the all-zero default wires H to input 2, as in the
   browser emulator. `hsel` maps menu value 3 back to input 1
-  ([L220](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/Microtronic.sv#L220)).
+  ([L223](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/Microtronic.sv#L223)).
 - **Aspect ratio** is the template's code.
   - Value 0 gives 4:3.
   - Value 1 gives ARX = ARY = 0, which the framework treats as full screen.
   - Values 2 and 3 give ARY = 0 with ARX = 1 or 2, which select the user's ARC1/ARC2 settings
-    ([sys_top.v L912-L933](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sys/sys_top.v#L912-L933)).
+    ([sys_top.v L912-L933](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sys/sys_top.v#L912-L933)).
+- **Settings version.** Main_MiSTer saves `status` in a file named after the core. With
+  `v,<n>;` and n ≥ 1 it appends `_v<n>` to the name (`user_io.cpp`, `config_ver`), so all
+  options fall back to their defaults once, for everybody. `v,0;` adds nothing to the name:
+  `Microtronic.CFG` stays, and existing settings are kept. It is there so that a later version
+  that changes the status bits incompatibly only has to raise the number.
 - **Unused hooks.** `status_menumask` is 0, so no entry is hidden. Bits 20-120 and 123-127 are
-  free. There is no `v,<n>;` config-version entry; the template suggests one when options
-  change incompatibly.
+  free.
 
 ---
 
@@ -645,15 +737,16 @@ Notes:
 
 | File | Role |
 |------|------|
-| [`tb_lockstep.cpp`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/tb_lockstep.cpp) | Verilator driver for `microtronic` (CPU + board). Reads a scenario script and pulses `step` once every 5 clocks. |
-| [`lockstep.js`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/lockstep.js) | The same script interpreter and hashes, on the emulator's `Microtronic` class. |
-| [`jsref.sh`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/jsref.sh) | Builds a temporary HTML page (`js/rom.js`, `js/tms1600.js`, `lockstep.js`, the scenario) and runs it in headless Chrome. |
-| [`mkscen.py`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/mkscen.py) | Writes `scen_*.txt` into the current directory. |
-| `scen_*.txt` | Six lockstep scenarios, plus `scen_v1.txt` for `tb_video` |
-| [`sim_top.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/sim_top.v) + [`tb_video.cpp`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/tb_video.cpp) | Loader + board + video without the framework. Adds the ops `mic`, `frame`, `red`, `speed` and `sramhash`. By default it steps every 6 clocks, 100× the original speed. |
-| [`check_loader.py`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/check_loader.py) | A Python port of the emulator's `parseMIC`. Streams every `.MIC` through `tb_video` and compares 2114 hashes. |
-| [`lint/stubs.sv`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/lint/stubs.sv) | Empty `hps_io` and `pll`, so Verilator can lint the whole `emu` |
-| [`lint/tb_kbd.sv`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sim/lint/tb_kbd.sv) | Icarus testbench for the keyboard path. It has its own `hps_io`/`pll` stubs, with `status` and `ps2_key` as registers it can drive. |
+| [`tb_lockstep.cpp`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/tb_lockstep.cpp) | Verilator driver for `microtronic` (CPU + board). Reads a scenario script and pulses `step` once every 5 clocks. |
+| [`lockstep.js`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/lockstep.js) | The same script interpreter and hashes, on the emulator's `Microtronic` class. |
+| [`jsref.sh`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/jsref.sh) | Builds a temporary HTML page (`js/rom.js`, `js/tms1600.js`, `lockstep.js`, the scenario) and runs it in headless Chrome. |
+| [`mkscen.py`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/mkscen.py) | Writes `scen_*.txt` into the current directory (run it in `sim/`). |
+| `scen_*.txt` | Eight lockstep scenarios; `scen_vload.txt`, the `load` scenario for `tb_video`; `scen_v1.txt`, frames for `tb_video` |
+| [`sim_top.v`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/sim_top.v) + [`tb_video.cpp`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/tb_video.cpp) | Loader + board + video, wired as in `Microtronic.sv`, without the framework. Adds the ops `mic` (honouring the loader's wait), `frame`, `red`, `speed`, `sramhash`, `reset`, `check` (the lockstep's checkpoint line) and `keylog`. By default it steps every 6 clocks, 100× the original speed. |
+| [`check_loader.py`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/check_loader.py) | A Python port of the emulator's `parseMIC`. Streams every `.MIC` through `tb_video` on top of another program and compares 2114 hashes. |
+| [`lint/stubs.sv`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/lint/stubs.sv) | Empty `hps_io` and `pll`, so Verilator can lint the whole `emu` |
+| [`lint/tb_collide.sv`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/lint/tb_collide.sv) | Icarus testbench: loads with a CPU write forced on every clock (section 8). |
+| [`lint/tb_kbd.sv`](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sim/lint/tb_kbd.sv) | Icarus testbench for the keyboard path. It has its own `hps_io`/`pll` stubs, with `status` and `ps2_key` as registers it can drive. |
 
 ### What the lockstep test compares
 
@@ -663,96 +756,76 @@ Notes:
   and a hash of all 1024 2114 cells.
 - Any single difference in those registers changes every later chain value.
 - The scenarios cover:
-  - boot;
-  - keypad entry, REG, BKP and STEP;
-  - G-FIRST;
-  - G-INOUT with switches, the clock cable and a patch cable;
-  - PGM 7 and PGM 1 with a warm reset;
-  - BLOCKADE and LUNAR-SOUND with key input.
-- In total: 5,006,000 instructions and 2,659 checkpoints.
+  - `boot`;
+  - `keys`: keypad entry, REG, BKP and STEP;
+  - `first`: G-FIRST;
+  - `inout`: G-INOUT with switches, the clock cable and a patch cable;
+  - `pgm`: PGM 7 and PGM 1 with a warm reset;
+  - `games`: BLOCKADE and LUNAR-SOUND with key input;
+  - `edge`: a straight-line program of edge cases. MULT and DIV with the decimal digits 9, A
+    and B in the working and the memory registers, DIV with remainders and by zero; carries at
+    F+1 and 8+8, borrows at 0−1, CMP and CMPI equal and one either side, shifts out of both
+    ends, ADC and SUBC with carry, AND and OR giving 0 and F, HXDZ at 999 and 1000, DZHX with a
+    digit A;
+  - `load`: two programs loaded the way the emulator loads (section 8).
+- In total: 6,248,000 instructions and 3,286 checkpoints.
+
+**How much the scenarios catch.** Fourteen one-line changes to compares and operand decoding
+in `rtl/tms1600.v` were each built and run against all eight scenarios:
+
+| Change | First caught by |
+|--------|-----------------|
+| ALEM `a <= m` → `a < m` | `edge` only (instruction 186,000: MULT with a working digit A) |
+| AMAAC carry `mpa[4]` → `mpa >= 15` | `edge` only |
+| SAMAN `a <= m` → `a < m` | `games`, `edge`, `load` |
+| IYC `y == 15` → `y >= 14` | `games`, `edge` |
+| CPAIZ `a == 0` → `a <= 1` | `games`, `edge`, `load` |
+| MNEZ `m != 0` → `m > 1` | `keys`, `first`, `inout`, `games`, `edge`, `load` |
+| MNEA `m != a` → `m > a` | `keys` only |
+| DYN, DMAN, IMAC, TAMIYC, ACxAC, YNEC (no `rev4`), TBIT (no `rev2`) | every scenario |
+
+The firmware runs ALEM in three places. Two (ROM `0xAFC`, `0xAFE`) check in MULT and DIV
+whether a register holds a decimal digit: A = 10 against the digit, so the boundary is a digit
+A. The third (`0xBCD`, in DIV) saw only A = 0, M = 1 in every division tried, so its boundary is
+not reached.
 
 Not covered by the lockstep test:
 
 - The stack registers are not hashed directly (only through the PCs they produce).
-- `step` generation, the keyboard decoder, the loader, the light integration and the video. The
-  loader and keyboard have their own tests; the video is checked by looking at frames.
+- `step` generation, the keyboard decoder, the light integration and the video. The keyboard
+  has its own test; the video is checked by looking at frames. The loader is covered through
+  `scen_vload.txt` and its own tests (section 8).
 
 ### Commands that were run for this tour
 
-These were run from the repository root, with Verilator 5.055 and Icarus Verilog 14.0 (devel)
-from OSS CAD Suite on the `PATH`, Python 3, and Google Chrome. Sibling clones
-`../microtronic-emulator` and `../Busch-2090` are expected; only `Busch-2090/software/` is used,
-so a sparse clone of that folder is enough. Set `MICROTRONIC_EMU` / `BUSCH2090` to use other
-paths.
+The README's *Verification* section lists every command. They were run from the repository
+root, with Verilator 5.055 and Icarus Verilog 14.0 (devel) from OSS CAD Suite on the `PATH`,
+Python 3, and Google Chrome, with sibling clones `../microtronic-emulator` and `../Busch-2090`
+(only `Busch-2090/software/` is used, so a sparse clone of that folder is enough). Results:
 
-```sh
-# 0. Microtronic.sv includes build_id.v, which Quartus normally generates (git-ignored)
-printf '`define BUILD_DATE "261210"' > build_id.v
-
-# 1. Scenarios: regenerating them reproduces the committed files exactly (0.04 s).
-#    Run mkscen.py inside sim/: it writes into the current directory.
-(cd sim && python3 mkscen.py)
-
-# 2. Lockstep, Verilog side: build (about 8 s); -Wno-fatal is needed for one width warning
-verilator --cc --exe --build -Wno-fatal --top-module microtronic -Mdir sim/obj -o tb_lockstep \
-    rtl/microtronic.v rtl/tms1600.v sim/tb_lockstep.cpp
-
-# 3. Both sides for all six scenarios, and compare (about 7 s for all six)
-for s in boot keys first inout pgm games; do
-  sim/obj/tb_lockstep sim/scen_$s.txt > sim/v_$s.txt
-  sim/jsref.sh        sim/scen_$s.txt > sim/j_$s.txt
-  diff -q sim/v_$s.txt sim/j_$s.txt > /dev/null && echo "$s: match" || echo "$s: DIFFERENT"
-done
-```
-
-Result: all six match. Checkpoint counts: boot 301, keys 465, first 191, inout 356, pgm 501,
-games 845. The final line of `keys` is `chk 928000 616e6d50 e0fb7d49 aef422a3` on both sides.
-The Verilog side alone takes 0.3 to 1.6 s per scenario.
-
-```sh
-# 4. Loader and video testbench (build about 16 s)
-verilator --cc --exe --build -O3 -Wno-fatal --top-module sim_top -Mdir sim/objv -o tb_video \
-    sim/sim_top.v rtl/microtronic.v rtl/tms1600.v rtl/mic_loader.v rtl/video.v sim/tb_video.cpp
-
-python3 sim/check_loader.py dist                    # 0.3 s: "37 of 37 files load identically"
-python3 sim/check_loader.py ../Busch-2090/software  # 0.2 s: "27 of 27 files load identically"
-
-# 5. Frames: writes sim/f1.ppm and sim/f2.ppm (1.7 s)
-sim/objv/tb_video sim/scen_v1.txt
-```
-
-`scen_v1.txt` prints two 2114 hashes:
-
-- `878e51c5` for the empty 2114, the same as every 2114 hash in the boot scenario.
-- `f828ca95` after streaming `G-FIRST.MIC` through the hardware loader. This equals the final
-  2114 hash of the lockstep `first` scenario, which writes the same program directly.
-
-`f1.ppm` shows G-FIRST's "5", inputs 1, 3 and 4 high, red key G and key 7 held. Open PPM files
-with any image viewer, or convert them with Pillow.
-
-```sh
-# 6. Keyboard path (Icarus): compile 0.15 s, run about 72 s
-iverilog -g2012 -o sim/lint/tb_kbd.out sim/lint/tb_kbd.sv Microtronic.sv \
-    rtl/microtronic.v rtl/tms1600.v rtl/mic_loader.v rtl/video.v
-vvp -n sim/lint/tb_kbd.out
-
-# 7. Lint of the whole emu with stubs (0.2 s): width and latch warnings only, no errors
-verilator --lint-only -Wno-fatal --top-module emu sim/lint/stubs.sv Microtronic.sv \
-    rtl/microtronic.v rtl/tms1600.v rtl/mic_loader.v rtl/video.v
-```
-
-Every line of `tb_kbd` prints the expected value except the last: "Esc: kbd_reset pulse
-seen=0". The pulse does happen. A copy of the testbench that latches `kbd_reset` on every
-clock saw it. The test samples `dut.reset` two clocks after the one-clock pulse has already
-ended.
-
-The Verilator warnings are of two kinds:
-
-- **WIDTHTRUNC/WIDTHEXPAND** in `Microtronic.sv`, `microtronic.v` and `video.v`.
-- **LATCH** on nine temporaries in `video.v`'s `always @*` block. Eight of them are assigned on
-  every path before use. The ninth, `plate`, is assigned and read only inside the badge branch.
-
-No Quartus report is in the repository, so I could not see what Quartus itself warns about.
+- **Scenarios.** `(cd sim && python3 mkscen.py)` reproduces the committed `scen_*.txt` exactly.
+- **Lockstep.** All eight match. Checkpoint counts: boot 301, keys 465, first 191, inout 356,
+  pgm 501, games 845, edge 251, load 376. The final line of `keys` is
+  `chk 928000 616e6d50 e0fb7d49 aef422a3` on both sides, as in version 1.0: the six old
+  scenarios give the same results as before. All eight take about 7 s.
+- **Loader.** `tb_video` on `scen_vload.txt` prints `ldkeys` and `chk` lines with `keylog`;
+  HALT goes down 30,000 instructions after the load and the last 0 is released 56,000 later,
+  and the four `chk` lines occur in `v_load.txt`. `check_loader.py` reports "37 of 37" and
+  "27 of 27 files load identically". `tb_collide` prints `PASS`.
+- **Frames.** `scen_v1.txt` prints the 2114 hashes `878e51c5` (empty, as in every 2114 hash of
+  the boot scenario) and `f828ca95` (after G-FIRST), and writes `f1.ppm` (G-FIRST's "5",
+  inputs 1, 3 and 4 high, red key G and key 7 held) and `f2.ppm`. Open PPM files with any image
+  viewer, or convert them with Pillow.
+- **Keyboard.** `tb_kbd` (about 62 s) prints the expected value on every line, ending with
+  "Esc: kbd_reset pulse seen=1 (1)". (In 1.0 it sampled `dut.reset` after the one-clock pulse
+  had ended and printed 0; it now latches the pulse.)
+- **Lint.** Verilator reports only the template's own aspect-ratio lines (`Microtronic.sv`
+  L45-L46, kept identical to Template_MiSTer). The width and latch warnings of 1.0 in
+  `video.v`, `microtronic.v` and the speed accumulator are gone, and Quartus too reports no
+  width or latch warning in the core's files (only "no driver" notes for the ROMs that
+  `$readmemh` fills, which are normal for inferred ROMs). For `video.v` the change was
+  checked by rendering eight frames (boot, G-FIRST with keys, red keys, inputs and the clock,
+  BLOCKADE running) before and after: all eight are byte-identical.
 
 ---
 
@@ -760,7 +833,8 @@ No Quartus report is in the repository, so I could not see what Quartus itself w
 
 **Is `sys/` modified?** No. Its git tree hash equals that of `sys/` in Template_MiSTer
 `d6324f2` (2026-11-20). The `.qsf`, `.srf`, `.sdc` and `clean.bat` are also the template's.
-The only framework-adjacent change is the PLL frequency (section 5).
+The only framework-adjacent change is the PLL frequency, now consistent in all three PLL files
+(section 5).
 
 **What clock domains are there, and does it meet timing?**
 
@@ -769,15 +843,20 @@ The only framework-adjacent change is the PLL frequency (section 5).
 - `CLK_VIDEO = clk_sys` with `CE_PIXEL`. `hps_io` runs on `clk_sys`, as it must.
 - Audio crosses into the framework's audio clock through `audio_out.sv`'s synchronizer.
 - `RESET` from the framework is ORed in directly, as in the template.
-- Commit `23ccbbf` ("First Quartus build") says "Timing is met on all clocks". There is no
-  timing report in the repository, and Quartus was not available to re-check, so ask Mike for
-  the report.
+- Timing is met. The 1.1 core (`releases/Microtronic_20261210.rbf`) was built with Quartus
+  Prime Lite 17.0 (`quartus_sh --flow compile Microtronic`). Every clock meets setup, hold,
+  recovery and removal, and the total negative slack is 0. The core's clock (`clk_sys`, the PLL
+  output) has 3.363 ns of setup slack at 50 MHz (Fmax 60.1 MHz) and 0.254 ns of hold slack. The
+  worst setup slack in the design, 0.165 ns, is on the framework's HDMI clock. As in the
+  template, `Microtronic.qsf` turns multicorner analysis off, so these are the numbers for the
+  slow model (1100 mV, 100 °C). The reports are not in git (`*.rpt` is ignored).
 - `Microtronic.sdc` has only `derive_pll_clocks` and `derive_clock_uncertainty`, with no
   multicycle constraints. The video's output register updates every other clock, but it is
   constrained, conservatively, as a full-speed 50 MHz path.
 
-**Why a 50 MHz → 50 MHz PLL, and why do `pll.v`/`pll.qip` say 20 MHz?** See section 5.
-Regenerating the PLL in the IP editor at 50 MHz would make the files consistent.
+**Why a 50 MHz → 50 MHz PLL?** The framework expects a `pll` module, and `clk_sys` should come
+from a PLL output. All three PLL files say 50 MHz (section 5), so regenerating the PLL in the IP
+editor gives the same core.
 
 **Why this CPU implementation?**
 
@@ -790,41 +869,57 @@ Regenerating the PLL in the IP editor at 50 MHz would make the files consistent.
 
 **How was correctness established?**
 
-- Lockstep against the emulator: 6 scenarios, 5,006,000 instructions, every instruction
-  hashed.
-- The hardware loader against the emulator's parser: 64 files.
-- A keyboard testbench.
+- Lockstep against the emulator: 8 scenarios, 6,248,000 instructions, every instruction
+  hashed, including the edge cases of the arithmetic.
+- The hardware loader against the emulator's load: the same hashes as the emulator's steps
+  (`scen_vload.txt`), and against its parser: 64 files, each loaded over another program.
+- A forced-collision test of the loader, a keyboard testbench.
 - Frames rendered from the RTL.
 - The core running on a DE10-Nano (the demo video).
-- The ROM is byte-identical to the emulator's.
-- Limits: coverage is only what the scenarios execute (exercise B shows a change to ALEM that
-  no scenario catches), and both sides could share a semantic error (section 6).
+- The ROM is byte-identical to the emulator's and has MAME's checksums.
+- The two unusual CPU details agree with MAME (section 6).
+- Limits: coverage is only what the scenarios execute (one of the 14 changes in section 10 is
+  caught by a single scenario; the third ALEM's boundary is never reached), and the emulator
+  and MAME could share an error that no Microtronic program exposes.
 
-**What is not emulated?**
+**What is not emulated, and what is deliberately different?**
 
 - The tone circuit (multivibrator), PicoRAM sound, the 2095 cassette interface, and saving
   programs (README).
-- Only one patch cable at a time; the emulator allows several.
-- The buzzer is a fixed 2.4 kHz tone gated by the output level.
 - Instruction-level, not cycle-phase, timing.
 - RAM always powers up as zero.
 
+These are design choices, kept in 1.1:
+
+- **One patch cable.** The menu offers one output-to-input cable; the emulator allows several.
+  No program in `dist/` needs more than one.
+- **The 1 Hz clock follows the speed setting**, like everything counted in instructions
+  (section 4), as in the emulator.
+- **A fixed buzzer tone.** The piezo is a 2.4 kHz tone gated by the output level, not a tone
+  made by the program toggling the output.
+- **LED brightness.** A segment lit 1/6 of the time is full brightness; the emulator scales by
+  1/7 (section 3.3). It only changes how bright the picture looks.
+
 **What happens on reset?** CPU registers, O and R are cleared. CPU RAM, the 2114 (so a typed
 or loaded program survives) and the 1 Hz clock are kept. The four reset sources are in 3.1.
+Loading a program also resets, and clears the 2114 first (section 8).
 
-**How much of the FPGA does it use?**
+**How much of the FPGA does it use?** From the 1.1 build's fitter report: the whole design, most of it the
+framework, uses 10,063 of 41,910 ALMs (24%), 13,811 registers, 90 of 553 M10K blocks (16%) and
+82 of 112 DSP blocks (73%). The core itself (`emu`) takes 3,305 ALMs, 3,091 registers, 33 M10Ks
+and 49 DSP blocks. Of that, the board needs 1,110 ALMs (172 of them the CPU), the video 1,534,
+`hps_io` 479 and the loader 59. The 49 DSP blocks are the video's multipliers: the colour
+mixing in `mix` and the squares in the circle test.
+The core's own memories total 152,064 bits: ROM 32,768, CPU RAM 512, 2114 4,096, text 49,152,
+font 32,768, badge 32,768. The video reads the text and font ROMs at two addresses per pixel, so
+Quartus keeps two copies of each, and the fitter counts 233,984 bits for the core. No SDRAM or
+DDR3 is used.
 
-- No Quartus fitter report is in the repository.
-- From the declarations, the memories total 152,064 bits:
-  - ROM: 32,768
-  - CPU RAM: 512
-  - 2114: 4,096
-  - text: 49,152
-  - font: 32,768
-  - badge: 32,768
-- No SDRAM or DDR3 is used. An attempt to estimate logic with Yosys failed on a Yosys
-  limitation ("Conflicting initialization values for \i", from the shared `integer i` in
-  `microtronic.v`), so there is no logic estimate here.
+**What is still open?**
+
+- The loader cannot reject a malformed file the way the emulator does (section 8).
+- The third ALEM (DIV, ROM `0xBCD`) is never run at its boundary (section 10).
+- MNEA's compare is caught by only one scenario (`keys`, section 10).
 
 **Why does the 1 Hz clock speed up at 4×?** It is counted in instruction cycles, like
 everything else in machine time (section 4). This matches the emulator.
@@ -835,7 +930,8 @@ everything else in machine time (section 4). This matches the emulator.
 
 Each exercise below was run once for this tour, with the results shown, and then reverted. Do
 them on a scratch branch, and run `git checkout -- .` afterwards. All commands run from the
-repository root, after steps 0 and 2 of section 10.
+repository root, after writing `build_id.v` and building `tb_lockstep` as in the README's
+*Verification* section.
 
 ### A. Trace the first instructions after reset (Verilator)
 
@@ -878,9 +974,9 @@ repository root, after steps 0 and 2 of section 10.
 
 ### B. Break an instruction and let the lockstep test find it
 
-1. Run section 10 step 3 once, so `sim/j_*.txt` hold the emulator's output.
-2. In `rtl/tms1600.v` line 108 (DYN), change `s <= (y >= 1)` to `s <= (y > 1)`. Rebuild with
-   step 2 (about 9 s).
+1. Run the README's lockstep loop once, so `sim/j_*.txt` hold the emulator's output.
+2. In `rtl/tms1600.v` line 108 (DYN), change `s <= (y >= 1)` to `s <= (y > 1)`. Rebuild
+   `tb_lockstep` (about 9 s).
 3. Run `sim/obj/tb_lockstep sim/scen_boot.txt > sim/v_bug.txt` and
    `diff sim/j_boot.txt sim/v_bug.txt`. All 301 checkpoints differ; for `keys`, all 465 do.
 4. Pinpoint the first divergent instruction with a checkpoint after every instruction:
@@ -895,9 +991,11 @@ repository root, after steps 0 and 2 of section 10.
    The first difference is at checkpoint 47. That is the DYN executed with Y = 1: instructions
    1-3 are LDP, BR and TCY, then each pass of the RSTR/DYN/BR loop is 3 instructions.
 5. Now revert DYN, and instead change ALEM (line 105) from `a <= m` to `a < m`. Rebuild and run
-   all six scenarios. **None of them differs.** ALEM occurs 3 times in the ROM, but no scenario
-   runs it with A = M. The lockstep test is only as good as its scenarios.
-6. Revert (`git checkout rtl/tms1600.v`), rebuild with step 2, and delete `sim/scen_fine.txt`.
+   all eight scenarios. Only `edge` differs, from checkpoint 186000 on: there MULT checks a
+   working register that holds A, which runs ALEM with A = M = 10. In 1.0, with the first six
+   scenarios only, nothing caught this change. The lockstep test is only as good as its
+   scenarios.
+6. Revert (`git checkout rtl/tms1600.v`), rebuild `tb_lockstep`, and delete `sim/scen_fine.txt`.
 
 ### C. Change a speed option (Icarus)
 
@@ -932,8 +1030,8 @@ repository root, after steps 0 and 2 of section 10.
    ```
 
    The result is 39, 160, 640 and 10 (see section 4 for why it is 39 and not 40).
-3. In `Microtronic.sv`, change `1/4x` to `1/2x` in the `O[2:1]` line, and the last `7'd1` on
-   line 211 to `7'd2`. Re-run: the last line becomes `status[2:1] = 3: 20 instructions`.
+3. In `Microtronic.sv`, change `1/4x` to `1/2x` in the `O[2:1]` line, and the last `12'd1` on
+   line 214 to `12'd2`. Re-run: the last line becomes `status[2:1] = 3: 20 instructions`.
 4. Revert, and delete `tb_speed.sv`.
 
 ### D. Add an OSD entry: buzzer pitch (Icarus)
@@ -968,7 +1066,7 @@ repository root, after steps 0 and 2 of section 10.
    Compile it like `tb_speed`, with `-s tb_buzz`. Before the change, both lines say
    `20834 clocks = 2399 Hz`. After it, the second says `41666 clocks = 1200 Hz`. The run takes
    about 20-26 s.
-4. Run the lint command (section 10 step 7) to see that the new code still elaborates.
+4. Run the lint command from the README to see that the new code still elaborates.
 5. The menu entry itself can only be seen on a MiSTer, after a Quartus build.
 6. Revert, and delete `tb_buzz.sv`.
 
@@ -977,7 +1075,7 @@ repository root, after steps 0 and 2 of section 10.
 ## 13. Glossary of MiSTer terms used here
 
 - **`emu`**: the core's top module. The framework's `sys_top.v` instantiates it
-  ([L1765](https://github.com/lambdamikel/Microtronic_MiSTer/blob/08a388148610f3e1087f18e18cbf10820e50574e/sys/sys_top.v#L1765))
+  ([L1765](https://github.com/lambdamikel/Microtronic_MiSTer/blob/9c75551427f52a10e19b5e31952c63cf9a47f404/sys/sys_top.v#L1765))
   and connects video, audio, LEDs and `HPS_BUS`.
 - **`emu_ports.vh`**: the port list of `emu`, shared by all cores.
 - **`HPS_BUS`**: the bundle between `sys_top` and `hps_io`; the core passes it through without
@@ -991,6 +1089,7 @@ repository root, after steps 0 and 2 of section 10.
   - `R[n]` pulses bit n and closes the menu.
   - `-` is a separator or a text line.
   - `V,` is the version.
+  - `v,` is the settings version (section 9).
 - **`status[127:0]`**: the option bits from the OSD. Main_MiSTer normally saves them in the
   core's config file.
 - **`status_menumask`**: input to `hps_io` for hiding or disabling menu entries (0 here).
@@ -999,7 +1098,8 @@ repository root, after steps 0 and 2 of section 10.
   bit for each new event.
 - **`ioctl_download / ioctl_index / ioctl_wr / ioctl_addr / ioctl_dout / ioctl_wait`**: the
   ARM-to-FPGA file transfer. The download flag is high for the whole transfer; there is one
-  `wr` pulse per byte. `ioctl_wait` lets the core stall it (unused here).
+  `wr` pulse per byte. `ioctl_wait` lets the core stall it; the loader does while it clears
+  the program memory.
 - **`clk_sys`**: by convention, the core's main clock, and the clock given to `hps_io`.
 - **Clock enable (CE)**: a one-clock pulse that lets logic advance at a lower rate on the same
   clock (`step`, `ce_pix`). `CE_PIXEL` is the one the framework uses: it takes a pixel on each
