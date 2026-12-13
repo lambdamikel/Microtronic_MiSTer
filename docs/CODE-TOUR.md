@@ -45,8 +45,8 @@ What you can skip, and why:
     `tools/mklayout.py` and `tools/mkbadge.py` regenerate all three byte-identically (checked).
 - **`dist/games/Microtronic/`** holds 37 `.MIC` programs. `tools/export-programs.py` regenerates
   all of them byte-identically from the emulator's `js/programs.js` (checked).
-- **`releases/`** holds the built `.rbf` files: `Microtronic_20261120.rbf` (1.0) and
-  `Microtronic_20261210.rbf` (1.1). **`docs/screenshot.png`** is a frame from `sim/tb_video`.
+- **`releases/`** holds the built `.rbf` of the current version, `Microtronic_20261210.rbf` (1.1).
+  **`docs/screenshot.png`** is a frame from `sim/tb_video`.
 
 ---
 
